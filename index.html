@@ -72,28 +72,49 @@ function showStart(){document.body.innerHTML='<div id="root"></div>';$('#root').
 function showClubPicker(){let chosen='c7_0';let level=8;let modal=document.createElement('div');modal.className='modal-wrap';modal.id='clubModal';modal.innerHTML='<div class="modal"><div class="eyebrow">NEW CAREER / CLUB SELECTION</div><h2>Choose your starting point.</h2><p class="sub">Take a sleeping giant back to the top, or start at the very bottom and build something legendary.</p><div class="row" style="margin:17px 0"><label class="muted" style="font-size:10px">DIVISION</label><select class="input" id="tierSelect">'+tiers.map(t=>'<option value="'+t.level+'" '+(t.level===8?'selected':'')+'>Tier '+t.level+' · '+t.name+'</option>').join('')+'</select><input class="input" id="clubFilter" placeholder="Find a club…" style="flex:1"></div><div class="club-grid" id="clubOptions"></div><div class="row" style="justify-content:space-between"><span class="muted" id="clubSummary" style="font-size:10px"></span><div class="row"><button class="btn" id="cancelPicker">CANCEL</button><button class="btn primary" id="startCareer">TAKE THE JOB →</button></div></div></div>';document.body.append(modal);function fill(){level=+$('#tierSelect').value;let clubs=tiers[level-1].clubs.filter(n=>n.toLowerCase().includes($('#clubFilter').value.toLowerCase()));$('#clubOptions').innerHTML=clubs.map(n=>{let c=db?db.clubs.find(x=>x.name===n):null;return '<button class="club-option '+(n===chosen?'selected':'')+'" data-clubname="'+esc(n)+'"><span style="font-size:24px">⚽</span><b>'+esc(n)+'</b><small>'+tiers[level-1].name+'</small></button>'}).join('');$('#clubSummary').textContent=clubs.length+' clubs available · '+tiers[level-1].name;$$('[data-clubname]').forEach(b=>b.onclick=()=>{chosen=b.dataset.clubname;fill()})}$('#tierSelect').onchange=fill;$('#clubFilter').oninput=fill;$('#cancelPicker').onclick=()=>modal.remove();$('#startCareer').onclick=()=>{let index=tiers[level-1].clubs.indexOf(chosen);createGame('c'+(level-1)+'_'+index);modal.remove()};fill()}
 function simulate(f){
  let h=team(f.home),a=team(f.away);
- function selected(t){let ids=Array.isArray(t.startingXI)?t.startingXI:[],picked=ids.map(id=>t.players.find(p=>p.id===id)).filter(p=>p&&!p.injury);return picked.length>=8?picked:t.players.filter(p=>!p.injury).sort((x,y)=>y.ability-y.ability).slice(0,11)}
- function tactical(t){let v=0;if(t.mentality==='Attacking')v+=3;if(t.mentality==='Very Attacking')v+=5;if(t.mentality==='Defensive')v-=1;if(t.mentality==='Very Defensive')v-=2;if(t.pressing==='High press'||t.pressing==='Counter-press')v+=1;if(t.pressing==='Low block')v-=.5;if(t.passing==='Short')v+=.5;if(t.passing==='Direct')v+=.25;if(t.tempo==='Fast')v+=.45;if(t.tempo==='Slow')v-=.25;if(t.defensiveLine==='High')v+=.4;if(t.defensiveLine==='Deep')v-=.25;if(t.chanceCreation==='Work ball into box')v+=.35;if(t.chanceCreation==='Shoot on sight')v-=.15;if(t.buildUp==='Counter attack')v+=.3;return v}
- let squads=[selected(h),selected(a)],stats=[{shots:0,onTarget:0,passes:0,completed:0,tackles:0,interceptions:0,saves:0,possession:0},{shots:0,onTarget:0,passes:0,completed:0,tackles:0,interceptions:0,saves:0,possession:0}],events=[],score=[0,0],control=[0,0],minute=1,side=Math.random()<.5?0:1,sequence=0;
+ function selected(t){let ids=Array.isArray(t.startingXI)?t.startingXI:[],picked=ids.map(id=>t.players.find(p=>p.id===id)).filter(p=>p&&!p.injury);return picked.length===11?picked:t.players.filter(p=>!p.injury).sort((x,y)=>y.ability-x.ability).slice(0,11)}
+ function tactical(t){let v=0;if(t.mentality==='Attacking')v+=3;if(t.mentality==='Very Attacking')v+=5;if(t.mentality==='Defensive')v-=1;if(t.mentality==='Very Defensive')v-=2;if(t.pressing==='High press')v+=1.2;if(t.pressing==='Counter-press')v+=1.7;if(t.pressing==='Low block')v-=.5;if(t.passing==='Short')v+=.7;if(t.passing==='Direct')v+=.25;if(t.tempo==='Fast')v+=.45;if(t.tempo==='Slow')v-=.25;if(t.defensiveLine==='High')v+=.4;if(t.defensiveLine==='Deep')v-=.25;if(t.chanceCreation==='Work ball into box')v+=.5;if(t.chanceCreation==='Shoot on sight')v-=.2;if(t.buildUp==='Counter attack')v+=.35;return v}
+ const squads=[selected(h),selected(a)],stats=[0,1].map(()=>({shots:0,onTarget:0,passes:0,completed:0,tackles:0,interceptions:0,saves:0,blocks:0,possession:0})),events=[],score=[0,0],control=[0,0];let minute=1,side=Math.random()<.5?0:1,sequence=0;
  const clamp=(n,l,u)=>Math.max(l,Math.min(u,n));
- function rating(p){return (p.ability*.72+(p.fitness||85)*.12+(p.morale||65)*.08+(p.potential||p.ability)*.08)}
- function choose(list,roles){let pool=list.filter(p=>roles.includes(p.pos));if(!pool.length)pool=list;return pool[Math.floor(Math.random()*Math.min(pool.length,4))]}
- function emit(type,teamSide,extra={}){events.push({minute:clamp(minute,1,90),side:teamSide,type,...extra,seq:sequence++})}
- for(minute=1;minute<=90;){
-  let attack=side,defend=1-side,atk=squads[attack],def=squads[defend],attackPower=atk.reduce((n,p)=>n+rating(p),0)/atk.length+tactical(attack===0?h:a),defencePower=def.reduce((n,p)=>n+rating(p),0)/def.length+tactical(defend===0?h:a);
-  let carrier=choose(atk,['CM','DM','AM','RW','LW','ST']),chain=2+Math.floor(Math.random()*5);control[attack]+=chain+1;
-  for(let k=0;k<chain;k++){let receiver=choose(atk,k<2?['CM','DM','AM','RW','LW']:['AM','RW','LW','ST','CM']);let skill=rating(carrier),target=rating(receiver),press=defencePower+(Math.random()*18-9),success=clamp(.69+(skill+target-press)/180+(attack===0&&h.passing==='Short'?.035:0),.48,.94);stats[attack].passes++;
-   if(Math.random()<success){stats[attack].completed++;emit('pass',attack,{from:carrier.id,to:receiver.id});carrier=receiver}
-   else{let tackler=choose(def,['CB','DM','CM','RB','LB']);stats[defend].tackles++;stats[defend].interceptions++;emit('tackle',defend,{from:carrier.id,to:tackler.id});side=defend;carrier=null;break}
-   minute+=.35+Math.random()*.55;if(minute>90)break
-  }
-  if(carrier&&minute<=90){let shooter=choose(atk,['ST','AM','RW','LW']),distance=shooter.pos==='ST'?1:Math.random(),chance=clamp(.12+(attackPower-defencePower)/180+(distance<.35?.13:0)+(tactical(attack===0?h:a)>2?.025:0),.07,.34);stats[attack].shots++;
-   let onTarget=Math.random()<clamp(.48+(rating(shooter)-70)/120,.25,.82);if(onTarget)stats[attack].onTarget++;emit('shot',attack,{from:shooter.id,player:shooter.name,onTarget});
-   if(onTarget){let keeper=def.find(p=>p.pos==='GK')||def[0],saveChance=clamp(.58+(rating(keeper)-rating(shooter))/100,.25,.88);if(Math.random()<saveChance){stats[defend].saves++;emit('save',defend,{from:shooter.id,keeper:keeper.id});}else{score[attack]++;emit('goal',attack,{from:shooter.id,player:shooter.name});}}
-  }
-  minute+=1.2+Math.random()*2.2;side=Math.random()<.78?side:1-side;if(carrier&&Math.random()<.58)side=1-side;
+ const rating=p=>(p.ability*.72+(p.fitness||85)*.12+(p.morale||65)*.08+(p.potential||p.ability)*.08);
+ function choose(list,roles){let pool=list.filter(p=>roles.includes(p.pos));if(!pool.length)pool=list;return pool[Math.floor(Math.random()*pool.length)]}
+ function emit(type,teamSide,extra={}){events.push({minute:clamp(Math.round(minute),1,90),side:teamSide,type,...extra,seq:sequence++})}
+ function findReceiver(atk,def,carrier,attackSide){
+  let options=atk.filter(p=>p.id!==carrier.id&&p.pos!=='GK');if(!options.length)return carrier;
+  const dir=attackSide===0?1:-1;
+  return options.map(p=>{let dx=(p.x||0)-(carrier.x||0),dy=(p.y||0)-(carrier.y||0),len=Math.hypot(dx,dy)||1,nearest=999;def.forEach(d=>{let vx=(d.x||0)-(carrier.x||0),vy=(d.y||0)-(carrier.y||0),t=clamp((vx*dx+vy*dy)/(len*len),0,1),dist=Math.hypot((carrier.x||0)+dx*t-(d.x||0),(carrier.y||0)+dy*t-(d.y||0));nearest=Math.min(nearest,dist)});let forward=dir*dx/len,roleBonus=(['AM','ST','RW','LW'].includes(p.pos)&&forward>.2?12:0),laneBonus=Math.min(32,nearest*.28),distancePenalty=len*.075;return{p,score:forward*17+roleBonus+laneBonus-distancePenalty+rating(p)*.08}}).sort((x,y)=>y.score-x.score)[0].p
  }
- let totalControl=control[0]+control[1]||1;stats[0].possession=Math.round(control[0]/totalControl*100);stats[1].possession=100-stats[0].possession;
+ for(minute=1;minute<=90;){
+  const attack=side,defend=1-side,atk=squads[attack],def=squads[defend],attClub=attack===0?h:a,defClub=defend===0?h:a;
+  const attackPower=atk.reduce((n,p)=>n+rating(p),0)/atk.length+tactical(attClub),defencePower=def.reduce((n,p)=>n+rating(p),0)/def.length+tactical(defClub);
+  let carrier=choose(atk,['CM','DM','AM','RW','LW','ST']),chain=2+Math.floor(Math.random()*4);
+  control[attack]+=chain+1;
+  for(let k=0;k<chain&&minute<=90;k++){
+   let receiver=findReceiver(atk,def,carrier,attack),near=def.map(d=>Math.hypot((d.x||0)-(carrier.x||0),(d.y||0)-(carrier.y||0))).sort((x,y)=>x-y)[0]||150,pressure=clamp((180-near)/180,0,1);
+   let style=attClub.passing==='Short'?.045:attClub.passing==='Direct'?.015:0,laneOpen=clamp((near-20)/110,0,1),success=clamp(.78+(rating(carrier)+rating(receiver)-2*defencePower)/210+style-pressure*.18+(laneOpen-.5)*.12,.43,.94);
+   stats[attack].passes++;
+   if(Math.random()<success){stats[attack].completed++;emit('pass',attack,{from:carrier.id,to:receiver.id});carrier=receiver}
+   else{let tackler=choose(def,['CB','DM','CM','RB','LB']);if(near<62||Math.random()<.55){stats[defend].tackles++;emit('tackle',defend,{from:carrier.id,to:tackler.id})}else{stats[defend].interceptions++;emit('interception',defend,{from:carrier.id,to:tackler.id})}side=defend;carrier=null;break}
+   minute+=.45+Math.random()*.55;
+  }
+  if(carrier&&minute<=90){
+   let shooter=choose(atk,['ST','AM','RW','LW']),keeper=def.find(p=>p.pos==='GK')||def[0],shootingSkill=rating(shooter),keeperSkill=rating(keeper),chance=clamp(.16+(attackPower-defencePower)/190+(shooter.pos==='ST'?.07:0)+(attClub.chanceCreation==='Shoot on sight'?.07:0)-(attClub.chanceCreation==='Work ball into box'?.025:0),.07,.38);
+   if(Math.random()<chance){
+    stats[attack].shots++;
+    let onTarget=Math.random()<clamp(.49+(shootingSkill-70)/135,.27,.84);
+    if(onTarget)stats[attack].onTarget++;
+    let targetY=onTarget?.5+(Math.random()-.5)*.13:(Math.random()<.5?.5-(.12+Math.random()*.14):.5+(.12+Math.random()*.14));
+    emit('shot',attack,{from:shooter.id,player:shooter.name,onTarget,targetY});
+    if(onTarget){
+     let saveChance=clamp(.61+(keeperSkill-shootingSkill)/105,.24,.9);
+     if(Math.random()<saveChance){stats[defend].saves++;emit('save',defend,{from:shooter.id,keeper:keeper.id,targetY})}
+     else{score[attack]++;emit('goal',attack,{from:shooter.id,player:shooter.name,targetY})}
+    }else stats[defend].blocks++;
+   }
+  }
+  minute+=1.2+Math.random()*2.2;side=Math.random()<.72?side:1-side;if(carrier&&Math.random()<.52)side=1-side;
+ }
+ const total=control[0]+control[1]||1;stats[0].possession=Math.round(control[0]/total*100);stats[1].possession=100-stats[0].possession;
  return{hg:score[0],ag:score[1],scorerH:null,scorerA:null,events:events.sort((x,y)=>x.minute-y.minute||x.seq-y.seq),stats,homePlayers:squads[0].map(p=>p.id),awayPlayers:squads[1].map(p=>p.id)}
 }
 function poisson(lambda){let L=Math.exp(-lambda),k=0,p=1;do{k++;p*=Math.random()}while(p>L&&k<8);return k-1}
