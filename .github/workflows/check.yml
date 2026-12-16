@@ -1,0 +1,27 @@
+name: Touchline checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check embedded game JavaScript
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const vm = require('vm');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+          if (!scripts.length) throw new Error('No inline game script found');
+          scripts.forEach((match, i) => new vm.Script(match[1], { filename: 'index.html:inline-script-' + (i + 1) }));
+          if (!html.includes('THE TOUCHLINE')) throw new Error('Game title missing');
+          if (!html.includes('Blaydon') || !html.includes('Newcastle Blue Star')) throw new Error('Local starting clubs missing');
+          console.log('PASS: HTML contains game title and local clubs; embedded JavaScript parses.');
+          NODE
