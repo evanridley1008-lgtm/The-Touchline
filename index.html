@@ -127,11 +127,11 @@ function showMatchReport(c,op,hs,as,out,r){
    let keeper=sides[action.side][0];keeper.x=(action.side===0?W-83:83);keeper.y=H/2+(action.side===0?-1:1)*Math.sin(Math.min(1,action.elapsed/.55)*Math.PI/2)*54;
    ctx.save();ctx.translate(keeper.x,keeper.y);ctx.rotate((action.side===0?1:-1)*Math.min(1,action.elapsed/.55)*.8);ctx.fillStyle=keeperKits[action.side].shirt;ctx.fillRect(-16,-9,32,18);ctx.strokeStyle=keeperKits[action.side].trim;ctx.lineWidth=3;ctx.strokeRect(-16,-9,32,18);ctx.restore();if(p>.76)netPulse=Math.max(netPulse,(1-p)*4);
   }else if(action&&(action.type==='shot'||action.type==='save')){
-   let p=Math.min(1,action.elapsed/.62),ease=p*p*(3-2*p),gx=action.side===0?W-65:65,gy=H/2+(action.side===0?-1:1)*24;
+   let p=Math.min(1,action.elapsed/(action.duration||.72)),ease=p*p*(3-2*p),gx=action.toX??(action.side===0?W-65:65),gy=action.toY??(H/2+(action.side===0?-1:1)*24);
    ball.x=action.startX+(gx-action.startX)*ease;ball.y=action.startY+(gy-action.startY)*ease;
-   let keeper=sides[1-action.side][0];keeper.x=action.side===0?W-83:83;keeper.y+=(gy-keeper.y)*Math.min(1,dt*8);
+   let keeper=sides[1-action.side][0],keeperHomeY=H/2,keeperTargetY=action.onTarget===false?keeperHomeY:gy;keeper.x=action.side===0?W-83:83;keeper.y=keeperHomeY+(keeperTargetY-keeperHomeY)*Math.min(1,p*1.45);
   }else if(action&&action.type==='tackle'){
-   let carrier=sides[1-action.side][possIndex]||sides[1-action.side][10],tackler=sides[action.side][action.next||6];ball.x+=(tackler.x-ball.x)*Math.min(1,dt*7);ball.y+=(tackler.y-ball.y)*Math.min(1,dt*7);
+   let tackler=sides[action.side][action.next||6];ball.x+=(tackler.x-ball.x)*Math.min(1,.22);ball.y+=(tackler.y-ball.y)*Math.min(1,.22);
   }else{
    let team=sides[possSide],holder=team[possIndex],direction=possSide===0?1:-1;
    let footX=holder.x+direction*7,footY=holder.y+9;
@@ -155,7 +155,7 @@ function showMatchReport(c,op,hs,as,out,r){
   sides.forEach((list,si)=>{
    let shape=slots[(si===0?c.formation:'4-2-3-1')]||slots['4-2-3-1'],attackDir=si===0?1:-1,hasBall=possSide===si;
    let carrier=list[possIndex],bx=carrier?carrier.x:ball.x,by=carrier?carrier.y:ball.y;
-   if(action&&action.type==='pass'&&possSide===si){bx=action.from.x+(action.to.x-action.from.x)*Math.min(1,action.elapsed/action.duration);by=action.from.y+(action.to.y-action.from.y)*Math.min(1,action.elapsed/action.duration)}
+   if(action&&action.type==='pass'&&possSide===si){bx=action.from.x+(action.to.x-action.from.x)*Math.min(1,action.elapsed/action.duration);by=action.from.y+(action.to.y-action.from.y)*Math.min(1,action.elapsed/action.duration)}else if(action&&(action.type==='shot'||action.type==='save')){bx=action.toX;by=action.toY}
    list.forEach((pl,i)=>{
     if(pl.role==='GK'){
      let goalX=si===0?83:W-83;pl.x+=(goalX-pl.x)*Math.min(1,dt*5);
@@ -163,6 +163,7 @@ function showMatchReport(c,op,hs,as,out,r){
     }
     let slot=shape[i]||shape[1],sx=(si===0?slot[1]:1-slot[1])*W,sy=slot[2]*H;
     let tx=sx,ty=sy;
+    if(!hasBall&&si!==possSide){let attacking=sides[possSide],runner=attacking.filter(q=>['ST','RW','LW','AM'].includes(q.role)).sort((a,b)=>Math.hypot(a.x-pl.x,a.y-pl.y)-Math.hypot(b.x-pl.x,b.y-pl.y))[0];if(runner){let mark=pl.role==='CB'||pl.role==='RB'||pl.role==='LB';if(mark){tx+=(runner.x-sx)*.34;ty+=(runner.y-sy)*.38}}}
     if(hasBall){
      let progress=attackDir*(bx-W/2);
      let forward=['ST','RW','LW','AM'].includes(pl.role);
@@ -182,7 +183,7 @@ function showMatchReport(c,op,hs,as,out,r){
      let compact=(by-H/2)*.17;
      tx+=attackDir*8;ty+=compact;
      let dist=Math.hypot(pl.x-bx,pl.y-by);
-     if(dist<155){let press=1-dist/190;tx+=(bx-sx)*press*.25;ty+=(by-sy)*press*.22}
+     if(dist<190){let press=1-dist/225;tx+=(bx-sx)*press*.34;ty+=(by-sy)*press*.30}
      if(['ST','RW','LW'].includes(pl.role))tx-=attackDir*10;
     }
     if(action&&action.type==='goal'&&action.side===si&&['ST','RW','LW','AM'].includes(pl.role)){tx+=attackDir*45;ty+=(H/2-sy)*.24}
@@ -195,7 +196,7 @@ function showMatchReport(c,op,hs,as,out,r){
   else if(action&&(action.type==='goal'||action.type==='shot'||action.type==='save'||action.type==='tackle')){action.elapsed+=dt;let duration=action.type==='goal'?1.3:.62;if(action.elapsed>=duration){if(action.type==='goal'){if(action.side===0)homeScore++;else awayScore++;updateScore();netPulse=1;$('#liveStatus').textContent='GOAL! · '+minute+"'";$('#liveCommentary').textContent=(action.side===0?c.name:op.name)+' score through '+(action.player||'their attack')+'.';possSide=1-action.side;possIndex=10;}else if(action.type==='save'){possSide=action.side;possIndex=0;$('#liveStatus').textContent='SAVE! · '+minute+"'";$('#liveCommentary').textContent='The goalkeeper gets down and holds the shot.';}else if(action.type==='tackle'){possSide=action.side;possIndex=action.next||6;$('#liveStatus').textContent='POSSESSION WON · '+minute+"'";$('#liveCommentary').textContent='A well-timed challenge wins the ball back.';}else{$('#liveStatus').textContent='SHOT · '+minute+"'";$('#liveCommentary').textContent='The effort is away — the defence is under pressure.';}action=null;passClock=0}}
   else{
    if(commentClock>4.5){commentClock=0;$('#liveCommentary').textContent=comments[Math.floor(Math.random()*comments.length)];$('#liveStatus').textContent=minute<45?'FIRST HALF':'SECOND HALF'}
-   clockCarry+=delta;while(clockCarry>=480&&minute<90){clockCarry-=480;minute++;let ev=events[used];if(ev&&ev.minute<=minute){used++;let list=sides[ev.side],other=sides[1-ev.side],holderIndex=list.findIndex(pl=>pl.p.id===ev.from),holder=list[holderIndex>=0?holderIndex:10];if(ev.type==='pass'){possSide=ev.side;possIndex=holderIndex>=0?holderIndex:10;passPossession(ev.to);$('#liveStatus').textContent='BUILDING PLAY';$('#liveCommentary').textContent='A completed pass moves the attack forward.';}else if(ev.type==='tackle'){let tackler=other.findIndex(pl=>pl.p.id===ev.to);action={type:'tackle',side:ev.side,elapsed:0,next:tackler>=0?tackler:6};}else if(ev.type==='shot'){possSide=ev.side;possIndex=holderIndex>=0?holderIndex:10;let dir=ev.side===0?1:-1;action={type:'shot',side:ev.side,elapsed:0,startX:holder.x+dir*8,startY:holder.y+8};$('#liveStatus').textContent='SHOT!';$('#liveCommentary').textContent=(ev.player||'The attacker')+' pulls the trigger from a dangerous position.';}else if(ev.type==='save'){action={type:'save',side:ev.side,elapsed:0};}else if(ev.type==='goal'){possSide=ev.side;possIndex=holderIndex>=0?holderIndex:10;action={type:'goal',side:ev.side,elapsed:0,startX:holder.x+(ev.side===0?7:-7),startY:holder.y+9,player:ev.player};$('#liveStatus').textContent='GOAL CHANCE!';$('#liveCommentary').textContent=(ev.player||'The attacker')+' has found a way through!';}break}}
+   clockCarry+=delta;while(clockCarry>=480&&minute<90){clockCarry-=480;minute++;let ev=events[used];if(ev&&ev.minute<=minute){used++;let list=sides[ev.side],other=sides[1-ev.side],holderIndex=list.findIndex(pl=>pl.p.id===ev.from),holder=list[holderIndex>=0?holderIndex:10];if(ev.type==='pass'){possSide=ev.side;possIndex=holderIndex>=0?holderIndex:10;passPossession(ev.to);$('#liveStatus').textContent='BUILDING PLAY';$('#liveCommentary').textContent='A completed pass moves the attack forward.';}else if(ev.type==='tackle'){let tackler=other.findIndex(pl=>pl.p.id===ev.to);action={type:'tackle',side:ev.side,elapsed:0,next:tackler>=0?tackler:6};}else if(ev.type==='shot'){possSide=ev.side;possIndex=holderIndex>=0?holderIndex:10;let dir=ev.side===0?1:-1;let targetY=ev.onTarget?H/2+(Math.random()-.5)*H*.13:H/2+(Math.random()<.5?-1:1)*H*.27;action={type:'shot',side:ev.side,elapsed:0,duration:.72,startX:holder.x+dir*8,startY:holder.y+8,toX:ev.side===0?W-65:65,toY:targetY,onTarget:!!ev.onTarget};$('#liveStatus').textContent='SHOT!';$('#liveCommentary').textContent=(ev.player||'The attacker')+' pulls the trigger from a dangerous position.';}else if(ev.type==='save'){let attacking=1-ev.side,keeper=sides[ev.side][0];action={type:'save',side:attacking,elapsed:0,duration:.72,startX:ball.x,startY:ball.y,toX:attacking===0?W-65:65,toY:ball.y,onTarget:true};$('#liveStatus').textContent='GOALKEEPER DIVES';}else if(ev.type==='goal'){possSide=ev.side;possIndex=holderIndex>=0?holderIndex:10;action={type:'goal',side:ev.side,elapsed:0,startX:ball.x,startY:ball.y,player:ev.player};$('#liveStatus').textContent='GOAL CHANCE!';$('#liveCommentary').textContent=(ev.player||'The attacker')+' has found a way through!';}break}}
   }
   netPulse=Math.max(0,netPulse-dt*1.8);$('#liveMinute').textContent=(minute<45?'FIRST HALF · ':'SECOND HALF · ')+minute+"'";$('#liveProgress').textContent=minute+' / 90 minutes';draw();if(minute>=90&&!action){finish();return}raf=requestAnimationFrame(frame)
  }
