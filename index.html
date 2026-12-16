@@ -79,10 +79,11 @@ function simulate(f){
  const rating=p=>(p.ability*.72+(p.fitness||85)*.12+(p.morale||65)*.08+(p.potential||p.ability)*.08);
  function choose(list,roles){let pool=list.filter(p=>roles.includes(p.pos));if(!pool.length)pool=list;return pool[Math.floor(Math.random()*pool.length)]}
  function emit(type,teamSide,extra={}){events.push({minute:clamp(Math.round(minute),1,90),side:teamSide,type,...extra,seq:sequence++})}
+ function pitchPoint(p,list,teamSide){let base={GK:[.05,.5],RB:[.23,.2],RWB:[.42,.12],CB:[.18,.4],LB:[.23,.8],LWB:[.42,.88],DM:[.38,.5],CM:[.48,.34],AM:[.64,.5],RW:[.68,.18],RM:[.56,.14],LW:[.68,.82],LM:[.56,.86],ST:[.79,.5],CF:[.77,.5]}[p.pos]||[.5,.5],same=list.filter(q=>q.pos===p.pos),offset=(same.indexOf(p)-(same.length-1)/2)*.075,x=base[0],y=base[1]+offset;return{x:(teamSide===0?x:1-x)*1000,y:y*540}}
  function findReceiver(atk,def,carrier,attackSide){
   let options=atk.filter(p=>p.id!==carrier.id&&p.pos!=='GK');if(!options.length)return carrier;
-  const dir=attackSide===0?1:-1;
-  return options.map(p=>{let dx=(p.x||0)-(carrier.x||0),dy=(p.y||0)-(carrier.y||0),len=Math.hypot(dx,dy)||1,nearest=999;def.forEach(d=>{let vx=(d.x||0)-(carrier.x||0),vy=(d.y||0)-(carrier.y||0),t=clamp((vx*dx+vy*dy)/(len*len),0,1),dist=Math.hypot((carrier.x||0)+dx*t-(d.x||0),(carrier.y||0)+dy*t-(d.y||0));nearest=Math.min(nearest,dist)});let forward=dir*dx/len,roleBonus=(['AM','ST','RW','LW'].includes(p.pos)&&forward>.2?12:0),laneBonus=Math.min(32,nearest*.28),distancePenalty=len*.075;return{p,score:forward*17+roleBonus+laneBonus-distancePenalty+rating(p)*.08}}).sort((x,y)=>y.score-x.score)[0].p
+  const origin=pitchPoint(carrier,atk,attackSide),dir=attackSide===0?1:-1;
+  return options.map(p=>{let target=pitchPoint(p,atk,attackSide),dx=target.x-origin.x,dy=target.y-origin.y,len=Math.hypot(dx,dy)||1,nearest=999;def.forEach(d=>{let q=pitchPoint(d,def,1-attackSide),vx=q.x-origin.x,vy=q.y-origin.y,t=clamp((vx*dx+vy*dy)/(len*len),0,1),dist=Math.hypot(origin.x+dx*t-q.x,origin.y+dy*t);nearest=Math.min(nearest,dist)});let forward=dir*dx/len,roleBonus=(['AM','ST','RW','LW'].includes(p.pos)&&forward>.2?12:0),laneBonus=Math.min(32,nearest*.055),distancePenalty=len*.018;return{p,score:forward*17+roleBonus+laneBonus-distancePenalty+rating(p)*.08}}).sort((x,y)=>y.score-x.score)[0].p
  }
  for(minute=1;minute<=90;){
   const attack=side,defend=1-side,atk=squads[attack],def=squads[defend],attClub=attack===0?h:a,defClub=defend===0?h:a;
@@ -90,7 +91,7 @@ function simulate(f){
   let carrier=choose(atk,['CM','DM','AM','RW','LW','ST']),chain=2+Math.floor(Math.random()*4);
   control[attack]+=chain+1;
   for(let k=0;k<chain&&minute<=90;k++){
-   let receiver=findReceiver(atk,def,carrier,attack),near=def.map(d=>Math.hypot((d.x||0)-(carrier.x||0),(d.y||0)-(carrier.y||0))).sort((x,y)=>x-y)[0]||150,pressure=clamp((180-near)/180,0,1);
+   let receiver=findReceiver(atk,def,carrier,attack),cp=pitchPoint(carrier,atk,attack),near=def.map(d=>{let dp=pitchPoint(d,def,defend);return Math.hypot(dp.x-cp.x,dp.y-cp.y)}).sort((x,y)=>x-y)[0]||150,pressure=clamp((180-near)/180,0,1);
    let style=attClub.passing==='Short'?.045:attClub.passing==='Direct'?.015:0,laneOpen=clamp((near-20)/110,0,1),success=clamp(.78+(rating(carrier)+rating(receiver)-2*defencePower)/210+style-pressure*.18+(laneOpen-.5)*.12,.43,.94);
    stats[attack].passes++;
    if(Math.random()<success){stats[attack].completed++;emit('pass',attack,{from:carrier.id,to:receiver.id});carrier=receiver}
