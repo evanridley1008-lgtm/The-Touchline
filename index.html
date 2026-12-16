@@ -154,7 +154,7 @@ function showMatchReport(c,op,hs,as,out,r){
   ctx.strokeStyle='rgba(245,250,242,.9)';ctx.lineWidth=3;ctx.strokeRect(28,20,W-56,H-40);ctx.beginPath();ctx.moveTo(W/2,20);ctx.lineTo(W/2,H-20);ctx.stroke();ctx.beginPath();ctx.arc(W/2,H/2,72,0,Math.PI*2);ctx.stroke();ctx.strokeRect(28,H*.29,125,H*.42);ctx.strokeRect(W-153,H*.29,125,H*.42);ctx.strokeRect(28,H*.4,52,H*.2);ctx.strokeRect(W-80,H*.4,52,H*.2);ctx.beginPath();ctx.arc(112,H/2,4,0,Math.PI*2);ctx.arc(W-112,H/2,4,0,Math.PI*2);ctx.fillStyle='rgba(255,255,255,.9)';ctx.fill();drawGoal(28,-1,netPulse);drawGoal(W-28,1,netPulse);
   sides.forEach((list,si)=>{let kit=kits[si],keeperKit=keeperKits[si];list.forEach((pl,i)=>drawPlayer(pl,pl.role==='GK'?keeperKit:kit,pl.role==='GK'))});
   if(action&&action.type==='goal'){
-   let p=Math.min(1,action.elapsed/1.3),ease=p*p*(3-2*p),gx=action.side===0?W-14:14,gy=H/2+(action.side===0?-1:1)*Math.sin(p*Math.PI)*32;
+   let p=Math.min(1,action.elapsed/1.3),ease=p*p*(3-2*p),gx=action.side===0?W-14:14,gy=action.targetY+(action.side===0?-1:1)*Math.sin(p*Math.PI)*14;
    ball.x=action.startX+(gx-action.startX)*ease;ball.y=action.startY+(gy-action.startY)*ease;
    let keeper=sides[1-action.side][0];keeper.x=(action.side===0?W-83:83);keeper.y=H/2+(action.targetY-H/2)*Math.min(1,action.elapsed/.5);ctx.save();ctx.translate(keeper.x,keeper.y);ctx.rotate((action.side===0?1:-1)*Math.min(1,action.elapsed/.5)*.85);ctx.fillStyle=keeperKits[1-action.side].shirt;ctx.fillRect(-18,-8,36,16);ctx.strokeStyle=keeperKits[1-action.side].trim;ctx.lineWidth=3;ctx.strokeRect(-18,-8,36,16);ctx.restore();if(p>.76)netPulse=Math.max(netPulse,(1-p)*4);
   }else if(action&&action.type==='shot'){
@@ -185,9 +185,9 @@ function showMatchReport(c,op,hs,as,out,r){
  function frame(now){
   if(done)return;if(!last)last=now;let delta=Math.min(80,now-last),dt=delta/1000;last=now;phase+=dt;passClock+=dt;commentClock+=dt;clockCarry+=delta;while(clockCarry>=480&&minute<90){clockCarry-=480;minute++}
   sides.forEach((list,si)=>{
-   let shape=slots[(si===0?c.formation:'4-2-3-1')]||slots['4-2-3-1'],attackDir=si===0?1:-1,hasBall=possSide===si;
+   let shape=slots[(si===0?c.formation:op.formation)]||slots['4-2-3-1'],attackDir=si===0?1:-1,hasBall=possSide===si;
    let carrier=list[possIndex],bx=carrier?carrier.x:ball.x,by=carrier?carrier.y:ball.y;
-   if(action&&action.type==='pass'&&possSide===si){bx=action.from.x+(action.to.x-action.from.x)*Math.min(1,action.elapsed/action.duration);by=action.from.y+(action.to.y-action.from.y)*Math.min(1,action.elapsed/action.duration)}else if(action&&(action.type==='shot'||action.type==='save')){bx=action.toX;by=action.toY}
+   if(action&&action.type==='pass'&&possSide===si){bx=action.from.x+(action.to.x-action.from.x)*Math.min(1,action.elapsed/action.duration);by=action.from.y+(action.to.y-action.from.y)*Math.min(1,action.elapsed/action.duration)}else if(action&&action.type==='shot'){bx=action.toX;by=action.toY}else if(action&&action.type==='save'){bx=action.catchX;by=action.catchY}
    list.forEach((pl,i)=>{
     if(pl.role==='GK'){
      let goalX=si===0?83:W-83;pl.x+=(goalX-pl.x)*Math.min(1,dt*5);
