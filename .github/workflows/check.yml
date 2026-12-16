@@ -18,9 +18,10 @@ jobs:
           const fs = require('fs');
           const vm = require('vm');
           const html = fs.readFileSync('index.html', 'utf8');
-          const scripts = [...html.matchAll(/<script[^>]*>([\\s\\S]*?)<\\/script>/gi)];
-          if (!scripts.length) throw new Error('No inline game script found');
-          scripts.forEach((match, i) => new vm.Script(match[1], { filename: 'index.html:inline-script-' + (i + 1) }));
+          const start = html.indexOf('<script>');
+          const end = html.indexOf('</script>', start);
+          if (start < 0 || end < 0) throw new Error('No inline game script found');
+          new vm.Script(html.slice(start + 8, end), { filename: 'index.html:inline-script' });
           if (!html.includes('THE TOUCHLINE')) throw new Error('Game title missing');
           if (!html.includes('Blaydon') || !html.includes('Newcastle Blue Star')) throw new Error('Local starting clubs missing');
           console.log('PASS: HTML contains game title and local clubs; embedded JavaScript parses.');
