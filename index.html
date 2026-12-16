@@ -186,12 +186,12 @@ function showMatchReport(c,op,hs,as,out,r){
   if(done)return;if(!last)last=now;let delta=Math.min(80,now-last),dt=delta/1000;last=now;phase+=dt;passClock+=dt;commentClock+=dt;clockCarry+=delta;while(clockCarry>=480&&minute<90){clockCarry-=480;minute++}
   sides.forEach((list,si)=>{
    let shape=slots[(si===0?c.formation:op.formation)]||slots['4-2-3-1'],attackDir=si===0?1:-1,hasBall=possSide===si;
-   let carrier=list[possIndex],bx=carrier?carrier.x:ball.x,by=carrier?carrier.y:ball.y;
-   if(action&&action.type==='pass'&&possSide===si){bx=action.from.x+(action.to.x-action.from.x)*Math.min(1,action.elapsed/action.duration);by=action.from.y+(action.to.y-action.from.y)*Math.min(1,action.elapsed/action.duration)}else if(action&&action.type==='shot'){bx=action.toX;by=action.toY}else if(action&&action.type==='save'){bx=action.catchX;by=action.catchY}
+   let carrier=sides[possSide][possIndex],bx=carrier?carrier.x:ball.x,by=carrier?carrier.y:ball.y;
+   if(action&&action.type==='pass'){bx=action.from.x+(action.to.x-action.from.x)*Math.min(1,action.elapsed/action.duration);by=action.from.y+(action.to.y-action.from.y)*Math.min(1,action.elapsed/action.duration)}else if(action&&action.type==='shot'){bx=action.toX;by=action.toY}else if(action&&action.type==='save'){bx=action.catchX;by=action.catchY}
    list.forEach((pl,i)=>{
     if(pl.role==='GK'){
      let goalX=si===0?83:W-83;pl.x+=(goalX-pl.x)*Math.min(1,dt*5);
-     let keeperY=Math.max(H*.40,Math.min(H*.60,by));pl.y+=(keeperY-pl.y)*Math.min(1,dt*3.2);return
+     let keeperY=action&&action.type==='shot'&&!action.onTarget?H/2:Math.max(H*.40,Math.min(H*.60,by));pl.y+=(keeperY-pl.y)*Math.min(1,dt*(action&&action.type==='shot'&&action.onTarget?7:3.2));return
     }
     let slot=shape[i]||shape[1],sx=(si===0?slot[1]:1-slot[1])*W,sy=slot[2]*H;
     let tx=sx,ty=sy;
