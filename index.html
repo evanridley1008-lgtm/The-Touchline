@@ -64,14 +64,14 @@ function simulate(f){
  let h=team(f.home),a=team(f.away);
  function selected(t){let ids=Array.isArray(t.startingXI)?t.startingXI:[],picked=ids.map(id=>t.players.find(p=>p.id===id)).filter(p=>p&&!p.injury);return picked.length>=8?picked:t.players.filter(p=>!p.injury).sort((x,y)=>y.ability-y.ability).slice(0,11)}
  function tactical(t){let v=0;if(t.mentality==='Attacking')v+=3;if(t.mentality==='Very Attacking')v+=5;if(t.mentality==='Defensive')v-=1;if(t.mentality==='Very Defensive')v-=2;if(t.pressing==='High press'||t.pressing==='Counter-press')v+=1;if(t.passing==='Short')v+=.5;return v}
- let squads=[selected(h),selected(a)],stats=[{shots:0,onTarget:0,passes:0,completed:0,tackles:0,interceptions:0,saves:0,possession:0},{shots:0,onTarget:0,passes:0,completed:0,tackles:0,interceptions:0,saves:0,possession:0}],events=[],score=[0,0],minute=1,side=Math.random()<.5?0:1,sequence=0;
+ let squads=[selected(h),selected(a)],stats=[{shots:0,onTarget:0,passes:0,completed:0,tackles:0,interceptions:0,saves:0,possession:0},{shots:0,onTarget:0,passes:0,completed:0,tackles:0,interceptions:0,saves:0,possession:0}],events=[],score=[0,0],control=[0,0],minute=1,side=Math.random()<.5?0:1,sequence=0;
  const clamp=(n,l,u)=>Math.max(l,Math.min(u,n));
  function rating(p){return (p.ability*.72+(p.fitness||85)*.12+(p.morale||65)*.08+(p.potential||p.ability)*.08)}
  function choose(list,roles){let pool=list.filter(p=>roles.includes(p.pos));if(!pool.length)pool=list;return pool[Math.floor(Math.random()*Math.min(pool.length,4))]}
  function emit(type,teamSide,extra={}){events.push({minute:clamp(minute,1,90),side:teamSide,type,...extra,seq:sequence++})}
  for(minute=1;minute<=90;){
   let attack=side,defend=1-side,atk=squads[attack],def=squads[defend],attackPower=atk.reduce((n,p)=>n+rating(p),0)/atk.length+tactical(attack===0?h:a),defencePower=def.reduce((n,p)=>n+rating(p),0)/def.length+tactical(defend===0?h:a);
-  let carrier=choose(atk,['CM','DM','AM','RW','LW','ST']),chain=2+Math.floor(Math.random()*5);
+  let carrier=choose(atk,['CM','DM','AM','RW','LW','ST']),chain=2+Math.floor(Math.random()*5);control[attack]+=chain+1;
   for(let k=0;k<chain;k++){let receiver=choose(atk,k<2?['CM','DM','AM','RW','LW']:['AM','RW','LW','ST','CM']);let skill=rating(carrier),target=rating(receiver),press=defencePower+(Math.random()*18-9),success=clamp(.69+(skill+target-press)/180+(attack===0&&h.passing==='Short'?.035:0),.48,.94);stats[attack].passes++;
    if(Math.random()<success){stats[attack].completed++;emit('pass',attack,{from:carrier.id,to:receiver.id});carrier=receiver}
    else{let tackler=choose(def,['CB','DM','CM','RB','LB']);stats[defend].tackles++;stats[defend].interceptions++;emit('tackle',defend,{from:carrier.id,to:tackler.id});side=defend;carrier=null;break}
@@ -83,7 +83,7 @@ function simulate(f){
   }
   minute+=1.2+Math.random()*2.2;side=Math.random()<.78?side:1-side;if(carrier&&Math.random()<.58)side=1-side;
  }
- stats.forEach((st,i)=>{st.possession=0});let poss=events.reduce((n,e)=>n+(e.type==='pass'?1:0),0);let p0=45+Math.round(Math.random()*10);stats[0].possession=p0;stats[1].possession=100-p0;
+ let totalControl=control[0]+control[1]||1;stats[0].possession=Math.round(control[0]/totalControl*100);stats[1].possession=100-stats[0].possession;
  return{hg:score[0],ag:score[1],scorerH:null,scorerA:null,events:events.sort((x,y)=>x.minute-y.minute||x.seq-y.seq),stats,homePlayers:squads[0].map(p=>p.id),awayPlayers:squads[1].map(p=>p.id)}
 }
 function poisson(lambda){let L=Math.exp(-lambda),k=0,p=1;do{k++;p*=Math.random()}while(p>L&&k<8);return k-1}
@@ -141,7 +141,7 @@ function showMatchReport(c,op,hs,as,out,r){
   ctx.fillStyle='rgba(8,18,14,.55)';ctx.fillRect(28,20,220,31);ctx.fillStyle='#fff';ctx.font='bold 12px Arial';ctx.textAlign='left';ctx.fillText('THE TOUCHLINE  ·  LIVE MATCH',40,41);
   if(action&&action.type==='goal'){ctx.fillStyle='rgba(5,12,8,.64)';ctx.fillRect(0,H/2-43,W,86);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold 38px Arial';ctx.fillText('GOAL!',W/2,H/2+13)}
  }
- function updateScore(){$('#liveScore').textContent=homeScore+' — '+awayScore;let st=r&&r.stats;if(st){$('#matchStats').innerHTML='<span>SHOTS <b>'+st[0].shots+'–'+st[1].shots+'</b></span><span>ON TARGET <b>'+st[0].onTarget+'–'+st[1].onTarget+'</b></span><span>PASSES <b>'+st[0].completed+'–'+st[1].completed+'</b></span><span>TACKLES <b>'+st[0].tackles+'–'+st[1].tackles+'</b></span><span>SAVES <b>'+st[0].saves+'–'+st[1].saves+'</b></span>'}}
+ function updateScore(){$('#liveScore').textContent=homeScore+' — '+awayScore;let st=r&&r.stats;if(st){$('#matchStats').innerHTML='<span>POSSESSION <b>'+st[0].possession+'%–'+st[1].possession+'%</b></span><span>SHOTS <b>'+st[0].shots+'–'+st[1].shots+'</b></span><span>ON TARGET <b>'+st[0].onTarget+'–'+st[1].onTarget+'</b></span><span>PASSES <b>'+st[0].completed+'–'+st[1].completed+'</b></span><span>TACKLES <b>'+st[0].tackles+'–'+st[1].tackles+'</b></span><span>SAVES <b>'+st[0].saves+'–'+st[1].saves+'</b></span>'}}
  function finish(){if(done)return;done=true;if(raf)cancelAnimationFrame(raf);minute=90;homeScore=hs;awayScore=as;action=null;$('#liveMinute').textContent='FULL TIME · 90\'';updateScore();$('#liveProgress').textContent='90 / 90 minutes';$('#liveStatus').textContent='FULL TIME';$('#liveCommentary').textContent='The referee blows the final whistle. '+c.name+' '+hs+'–'+as+' '+op.name+'.';$('#fullTimePanel').classList.remove('hidden');$('#skipMatch').disabled=true;draw();$('#closeReport').onclick=()=>{modal.remove();view='dashboard';render()}}
  function passPossession(targetId){
   let team=sides[possSide],holder=team[possIndex]||team[10],candidates=team.map((pl,i)=>({pl,i})).filter(o=>o.i!==possIndex&&o.pl.role!=='GK');
